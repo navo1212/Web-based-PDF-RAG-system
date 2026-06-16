@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web PDF RAG Application</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f9f9f9; color: #333; max-width: 650px; margin: 40px auto; padding: 20px; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #eaeaea; }
+        h2, h3 { margin-top: 0; color: #111; }
+        input[type="file"] { display: block; margin: 15px 0; }
+        input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; margin-bottom: 12px; font-size: 14px; }
+        button { background-color: #0070f3; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; width: 100%; font-size: 14px; transition: background 0.2s; }
+        button:hover { background-color: #0051cb; }
+        .status { font-size: 13px; color: #666; font-style: italic; margin-top: 8px; }
+        #responseBox { background: #f4f4f5; padding: 15px; border-radius: 6px; border: 1px solid #e4e4e7; min-height: 60px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <h2>Assignment: Web-Based PDF RAG System</h2>
+    <p>Upload documentation through the browser to interface local embeddings with vector databases.</p>
+
+    <div class="card">
+        <h3>1. Document Intake (PDF)</h3>
+        <input type="file" id="pdfFileInput" accept=".pdf">
+        <button onclick="handleFileUpload()">Upload and Index Vector DB</button>
+        <div id="uploadStatusMessage" class="status"></div>
+    </div>
+
+    <div class="card">
+        <h3>2. Chat with Knowledge Base</h3>
+        <input type="text" id="userQuestionInput" placeholder="Ask a targeted question about your document...">
+        <button onclick="handleQuestionSubmit()">Execute RAG Query</button>
+        <h4>AI Engine Output:</h4>
+        <div id="responseBox">System context matching will render here...</div>
+    </div>
+
+    <script>
+        const BACKEND_URL = "http://127.0.0.1:8000";
+
+        async function handleFileUpload() {
+            const fileSelector = document.getElementById('pdfFileInput');
+            const statusDisplay = document.getElementById('uploadStatusMessage');
+            
+            if (fileSelector.files.length === 0) {
+                return alert("Please select a PDF file before uploading.");
+            }
+
+            const payload = new FormData();
+            payload.append("file", fileSelector.files[0]);
+
+            statusDisplay.innerText = "Parsing text chunks and building local embeddings... (Please wait)";
+            statusDisplay.style.color = "#0070f3";
+
+            try {
+                const networkResponse = await fetch(`${BACKEND_URL}/upload`, { method: "POST", body: payload });
+                const jsonResult = await networkResponse.json();
+                
+                if (networkResponse.ok) {
+                    statusDisplay.innerText = jsonResult.message;
+                    statusDisplay.style.color = "green";
+                } else {
+                    statusDisplay.innerText = jsonResult.detail || "An internal error occurred.";
+                    statusDisplay.style.color = "red";
+                }
+            } catch (error) {
+                statusDisplay.innerText = "Connection lost or server offline.";
+                statusDisplay.style.color = "red";
+            }
+        }
+
+        async function handleQuestionSubmit() {
+            const userQuery = document.getElementById('userQuestionInput').value;
+            const outputBox = document.getElementById('responseBox');
+            
+            if (!userQuery.trim()) return alert("Please type your question query.");
+
+            const payload = new FormData();
+            payload.append("question", userQuery);
+
+            outputBox.innerText = "Scanning ChromaDB vector space context...";
+
+            try {
+                const networkResponse = await fetch(`${BACKEND_URL}/ask`, { method: "POST", body: payload });
+                const jsonResult = await networkResponse.json();
+                
+                if (networkResponse.ok) {
+                    outputBox.innerText = jsonResult.answer;
+                } else {
+                    outputBox.innerText = `Error: ${jsonResult.detail}`;
+                }
+            } catch (error) {
+                outputBox.innerText = "Failed to fetch response. Verify that your Uvicorn backend is running.";
+            }
+        }
+    </script>
+</body>
+</html>
